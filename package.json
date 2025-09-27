@@ -4,10 +4,10 @@
   "description": "WASM build of delta - a syntax-highlighting pager for git",
   "main": "index.js",
   "scripts": {
-    "build-wasm": "wasm-pack build --target web --features wasm",
-    "build-wasm-optimized": "wasm-pack build --target web --features wasm --release",
-    "test": "cargo test",
-    "serve": "python3 -m http.server 8000"
+    "build-wasm": "cd wasm-lib && wasm-pack build --target web",
+    "build-wasm-optimized": "cd wasm-lib && wasm-pack build --target web --release",
+    "serve": "python3 -m http.server 8000",
+    "test": "cargo test"
   },
   "keywords": ["wasm", "git", "diff", "syntax-highlighting"],
   "author": "Delta contributors",

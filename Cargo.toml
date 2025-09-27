@@ -25,22 +25,13 @@ ansi_colours = "1.2.1"
 ansi_term = "0.12.1"
 anstyle-parse = "0.2.3"
 anyhow = "1.0.70"
-bat = { version = "0.24.0", default-features = false, features = [
-    "paging",
-    "regex-onig",
-] }
+# Conditional bat dependency based on target
+bat = { version = "0.24.0", default-features = false, optional = true }
 bitflags = "2.2.1"
 box_drawing = "0.1.2"
 bytelines = { version = "2.5.0", default-features = false }
 chrono = "0.4.26"
 chrono-humanize = "0.2.2"
-clap_complete = "4.4.4"
-clap = { version = "4.3.14", features = [
-    "derive",
-    "help",
-    "usage",
-    "error-context",
-] }
 console = "0.15.0"
 ctrlc = { version = "3.2.5", optional = true }
 dirs = { version = "5.0.1", optional = true }
@@ -50,38 +41,76 @@ itertools = "0.10.5"
 lazy_static = "1.4"
 palette = "0.7.2"
 pathdiff = "0.2.1"
-regex = "1.7.1"
-serde_json = "1.0.96"
+
+# For WASM, we'll use conditional dependencies below
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+# For WASM, we'll create a minimal version without heavy dependencies
+clap = { version = "4.3.14", features = [
+    "derive",
+    "help",
+    "usage",
+    "error-context",
+], optional = true }
+clap_complete = { version = "4.4.4", optional = true }
+regex = { version = "1.7.1", default-features = false, features = ["std"] }
 serde = { version = "1.0.163", features = ["derive"] }
+serde_json = "1.0.96"
 shell-words = "1.0.0"
 smol_str = "0.1.24"
 syntect = "5.0.0"
-# sysinfo: no default features to disable the use of threads
-sysinfo = { version = "0.29.0", default-features = false, features = [], optional = true }
 terminal-colorsaurus = "0.4.8"
 unicode-segmentation = "1.10.1"
 # 0.2.0 (and 0.1.13) treats \\n as width 1. Lines processed by delta have, lose,
 # and re-gain \\n in various stages, which complicates upgrading.
 unicode-width = ">=0.1.14, <0.2.0"
-xdg = { version = "2.4.1", optional = true }
-
-# WASM dependencies
 wasm-bindgen = { version = "0.2", optional = true }
-web-sys = { version = "0.3", optional = true }
+web-sys = { version = "0.3", optional = true, features = [
+    "console",
+] }
 js-sys = { version = "0.3", optional = true }
 wasm-bindgen-futures = { version = "0.4", optional = true }
 console_error_panic_hook = { version = "0.1.6", optional = true }
+# WASM-specific dependencies - minimal set
+bat = { version = "0.24.0", default-features = false, features = [
+    "paging",
+], optional = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+bat = { version = "0.24.0", default-features = false, features = [
+    "paging",
+    "regex-onig",
+] }
+clap = { version = "4.3.14", features = [
+    "derive",
+    "help",
+    "usage",
+    "error-context",
+], optional = true }
+clap_complete = { version = "4.4.4", optional = true }
+regex = "1.7.1"
+serde = { version = "1.0.163", features = ["derive"] }
+serde_json = "1.0.96"
+shell-words = "1.0.0"
+smol_str = "0.1.24"
+syntect = "5.0.0"
+terminal-colorsaurus = "0.4.8"
+unicode-segmentation = "1.10.1"
+# 0.2.0 (and 0.1.13) treats \\n as width 1. Lines processed by delta have, lose,
+# and re-gain \\n in various stages, which complicates upgrading.
+unicode-width = ">=0.1.14, <0.2.0"
+sysinfo = { version = "0.29.0", default-features = false, features = [], optional = true }
+xdg = { version = "2.4.1", optional = true }
 
 [features]
-default = ["main-bin", "sysinfo", "ctrlc", "dirs", "xdg", "git2", "grep-cli"]
-main-bin = ["grep-cli"]
+default = ["main-bin", "sysinfo", "ctrlc", "dirs", "xdg", "git2", "grep-cli", "bat/default"]
+main-bin = ["grep-cli", "clap", "clap_complete"]
 wasm = [
   "wasm-bindgen",
   "web-sys",
   "js-sys", 
   "wasm-bindgen-futures",
   "console_error_panic_hook",
-  "grep-cli",
+  "bat/paging",
 ]
 
 [lints.rust]

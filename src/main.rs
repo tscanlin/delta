@@ -52,6 +52,7 @@ where
         process::exit(2);
     }
     #[cfg(test)]
+    #[cfg(test)]
     panic!("{}\n", errmsg);
 }
 

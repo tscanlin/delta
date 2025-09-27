@@ -35,6 +35,31 @@
             margin-top: 20px;
         }
         
+        /* Styles for diff highlighting */
+        .file-header {
+            color: #007acc;
+            font-weight: bold;
+        }
+        
+        .hunk-header {
+            color: #6a737d;
+            background-color: #f6f8fa;
+        }
+        
+        .added-line {
+            color: #28a745;
+            background-color: #f0fff4;
+        }
+        
+        .removed-line {
+            color: #d73a49;
+            background-color: #ffeef0;
+        }
+        
+        .unchanged-line {
+            color: #24292e;
+        }
+        
         .sample-diff {
             margin-top: 10px;
             cursor: pointer;
@@ -76,7 +101,8 @@ index 1234567..8901234 100644
     <pre id="output"></pre>
 
     <script type="module">
-        import init, { process_diff_wasm } from './pkg/git_delta.js';
+        // Import our WASM library
+        import init, { process_diff, process_diff_with_config, DiffConfig } from './wasm-lib/pkg/delta_wasm.js';
 
         async function run() {
             // Initialize the WASM module
@@ -91,8 +117,10 @@ index 1234567..8901234 100644
             const outputElement = document.getElementById('output');
             
             try {
-                const result = await process_diff_wasm(input, config || null);
-                outputElement.textContent = result;
+                // For now, we'll just process the diff without config
+                // In a full implementation, we would parse the config
+                const result = await process_diff(input);
+                outputElement.innerHTML = result;
             } catch (error) {
                 outputElement.textContent = `Error: ${error.message}`;
             }

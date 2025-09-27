@@ -463,9 +463,161 @@ pub fn user_supplied_option(option: &str, arg_matches: &clap::ArgMatches) -> boo
 
 pub fn delta_unreachable(message: &str) -> ! {
     fatal(format!(
-        "{message} This should not be possible. \
+        "{} This should not be possible. 
          Please report the bug at https://github.com/dandavison/delta/issues.",
+        message
     ));
+}
+
+#[cfg(target_arch = "wasm32")]
+use crate::env::DeltaEnv;
+#[cfg(target_arch = "wasm32")]
+use crate::utils::bat::assets::HighlightingAssets;
+
+#[cfg(target_arch = "wasm32")]
+pub fn default_config(env: &DeltaEnv, assets: HighlightingAssets) -> Config {
+    use crate::cli;
+
+    // Create a minimal Opt structure with defaults that work for WASM
+    let mut opt = cli::Opt {
+        dark: false,
+        light: false,
+        line_numbers: false,
+        side_by_side: false,
+        syntax_theme: None,
+        paging_mode: "never".to_string(),
+        tab_width: 8,
+        max_line_length: 1000,
+        file_added_label: "added:".to_string(),
+        file_copied_label: "copied:".to_string(),
+        file_modified_label: "".to_string(),
+        file_removed_label: "removed:".to_string(),
+        file_renamed_label: "renamed:".to_string(),
+        right_arrow: "⟶  ".to_string(),
+        hunk_label: "".to_string(),
+        commit_regex: r"^commit ".to_string(),
+        tokenization_regex: r"\w+".to_string(),
+        blame_separator_format: "{n:^4_block}".to_string(),
+        blame_format: "{timestamp:<15} {author:<15.14} {commit:<8}".to_string(),
+        blame_timestamp_format: "%Y-%m-%d %H:%M:%S %z".to_string(),
+        blame_palette: None,
+        max_line_distance: 0.6,
+        max_syntax_length: 400,
+        line_buffer_size: 32,
+        diff_stat_align_width: 48,
+        max_line_length: 3000,
+        merge_conflict_begin_symbol: "▼".to_string(),
+        merge_conflict_end_symbol: "▲".to_string(),
+        minus_style: "normal auto".to_string(),
+        minus_emph_style: "normal auto".to_string(),
+        minus_non_emph_style: "minus-style".to_string(),
+        minus_empty_line_marker_style: "normal auto".to_string(),
+        plus_style: "syntax auto".to_string(),
+        plus_emph_style: "syntax auto".to_string(),
+        plus_non_emph_style: "plus-style".to_string(),
+        plus_empty_line_marker_style: "normal auto".to_string(),
+        zero_style: "syntax normal".to_string(),
+        whitespace_error_style: "auto auto".to_string(),
+        commit_style: "raw".to_string(),
+        file_style: "blue".to_string(),
+        hunk_header_style: "line-number syntax".to_string(),
+        hunk_header_file_style: "blue".to_string(),
+        hunk_header_line_number_style: "blue".to_string(),
+        blame_code_style: None,
+        blame_separator_style: None,
+        blame_timestamp_output_format: None,
+        color_only: false,
+        commit_decoration_style: "".to_string(),
+        default_language: "txt".to_string(),
+        detect_dark_light: cli::DetectDarkLight::Auto,
+        diff_args: "".to_string(),
+        diff_highlight: false,
+        diff_so_fancy: false,
+        features: None,
+        file_decoration_style: "blue ul".to_string(),
+        file_regex_replacement: None,
+        generate_completion: None,
+        grep_context_line_style: None,
+        grep_file_style: "magenta".to_string(),
+        grep_header_decoration_style: None,
+        grep_header_file_style: None,
+        grep_line_number_style: "green".to_string(),
+        grep_match_line_style: None,
+        grep_match_word_style: None,
+        grep_output_type: None,
+        grep_separator_symbol: ":".to_string(),
+        hunk_header_decoration_style: "blue box".to_string(),
+        hyperlinks: false,
+        hyperlinks_commit_link_format: None,
+        hyperlinks_file_link_format: "file://{path}".to_string(),
+        inline_hint_style: "blue".to_string(),
+        inspect_raw_lines: "true".to_string(),
+        keep_plus_minus_markers: false,
+        line_fill_method: None,
+        line_numbers_left_format: "{nm:^4}⋮".to_string(),
+        line_numbers_left_style: "auto".to_string(),
+        line_numbers_minus_style: "auto".to_string(),
+        line_numbers_plus_style: "auto".to_string(),
+        line_numbers_right_format: "{np:^4}│".to_string(),
+        line_numbers_right_style: "auto".to_string(),
+        line_numbers_zero_style: "auto".to_string(),
+        line_numbers: false,
+        list_languages: false,
+        list_syntax_themes: false,
+        map_styles: None,
+        navigate: false,
+        navigate_regex: None,
+        no_gitconfig: false,
+        pager: None,
+        parse_ansi: false,
+        raw: false,
+        relative_paths: false,
+        show_colors: false,
+        show_config: false,
+        show_syntax_themes: false,
+        show_themes: false,
+        syntax_theme: None,
+        tabs: 8,
+        true_color: "auto".to_string(),
+        width: None,
+        wrap_left_symbol: "↵".to_string(),
+        wrap_max_lines: "2".to_string(),
+        wrap_right_percent: "37.0".to_string(),
+        wrap_right_prefix_symbol: "…".to_string(),
+        wrap_right_symbol: "↴".to_string(),
+        _24_bit_color: None,
+        minus_file: None,
+        plus_file: None,
+        computed: cli::ComputedValues {
+            available_terminal_width: 80,
+            stdout_is_term: false,
+            background_color_extends_to_terminal_width: true,
+            decorations_width: cli::Width::Variable,
+            inspect_raw_lines: cli::InspectRawLines::False,
+            color_mode: crate::color::ColorMode::Light,
+            paging_mode: crate::utils::bat::output::PagingMode::Never,
+            syntax_set: assets.syntax_set,
+            syntax_theme: assets.theme_set.themes.get("GitHub").cloned(),
+            true_color: true,
+        },
+        git_config: None,
+        env: env.clone(),
+    };
+
+    // Convert to Config
+    Config::from(opt)
+}
+
+// Additional public functions for WASM
+#[cfg(target_arch = "wasm32")]
+pub fn create_default_config() -> Config {
+    use crate::env::DeltaEnv;
+    use crate::utils::bat::assets::HighlightingAssets;
+
+    let env = DeltaEnv::init();
+    let assets = HighlightingAssets::from_cache_or_default();
+    
+    default_config(&env, assets)
 }
 
 #[cfg(test)]
