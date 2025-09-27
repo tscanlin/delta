@@ -44,7 +44,10 @@ impl DeltaEnv {
             // the pager from the environment variables, because we want to make sure
             // that the pager is a valid pager from env and handle the case of
             // the PAGER being set to something invalid like "most" and "more".
-            bat::config::get_pager_executable(None),
+            #[cfg(not(target_arch = "wasm32"))]
+            { bat::config::get_pager_executable(None) }
+            #[cfg(target_arch = "wasm32")]
+            { None }
         );
 
         Self {
@@ -63,7 +66,15 @@ impl DeltaEnv {
 }
 
 fn hostname() -> Option<String> {
-    grep_cli::hostname().ok()?.to_str().map(|s| s.to_string())
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        grep_cli::hostname().ok()?.to_str().map(|s| s.to_string())
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        // In WASM, we can't determine hostname, so return None
+        None
+    }
 }
 
 #[cfg(test)]

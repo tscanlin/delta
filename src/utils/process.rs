@@ -4,6 +4,8 @@ use std::sync::atomic::AtomicUsize;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 
 use lazy_static::lazy_static;
+
+#[cfg(not(target_arch = "wasm32"))]
 use sysinfo::{Pid, PidExt, Process, ProcessExt, ProcessRefreshKind, SystemExt};
 
 use crate::utils::DELTA_ATOMIC_ORDERING;
@@ -58,6 +60,7 @@ lazy_static! {
 
 // delta was called by this process (or called by something which called delta and it),
 // try looking up this information in the process tree.
+#[cfg(not(target_arch = "wasm32"))]
 pub fn start_determining_calling_process_in_thread() {
     // The handle is neither kept nor returned nor joined but dropped, so the main
     // thread can exit early if it does not need to know its parent process.
@@ -77,6 +80,16 @@ pub fn start_determining_calling_process_in_thread() {
             determine_done.notify_all();
         })
         .unwrap();
+}
+
+// For WASM, we simply set the calling process to None
+#[cfg(target_arch = "wasm32")]
+pub fn start_determining_calling_process_in_thread() {
+    // In WASM, we can't determine parent processes, so we set to None
+    let (caller_mutex, determine_done) = &**CALLER;
+    let mut caller = caller_mutex.lock().unwrap();
+    *caller = CallingProcess::None;
+    determine_done.notify_all();
 }
 
 // delta starts the process, so it is known.
@@ -124,8 +137,16 @@ pub fn calling_process() -> Box<CallingProcess> {
 }
 
 fn determine_calling_process() -> CallingProcess {
-    calling_process_cmdline(ProcInfo::new(), describe_calling_process)
-        .unwrap_or(CallingProcess::None)
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        calling_process_cmdline(ProcInfo::new(), describe_calling_process)
+            .unwrap_or(CallingProcess::None)
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        // In WASM, we can't determine parent processes, so return None
+        CallingProcess::None
+    }
 }
 
 // Return value of `extract_args(args: &[String]) -> ProcessArgs<T>` function which is
@@ -260,9 +281,12 @@ fn parse_command_line<'a>(args: impl Iterator<Item = &'a str>) -> CommandLine {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 struct ProcInfo {
     info: sysinfo::System,
 }
+
+#[cfg(not(target_arch = "wasm32"))]
 impl ProcInfo {
     fn new() -> Self {
         // On Linux sysinfo optimizes for repeated process queries and keeps per-process
@@ -278,6 +302,7 @@ impl ProcInfo {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 trait ProcActions {
     fn cmd(&self) -> &[String];
     fn parent(&self) -> Option<DeltaPid>;
@@ -285,6 +310,7 @@ trait ProcActions {
     fn start_time(&self) -> u64;
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl<T> ProcActions for T
 where
     T: ProcessExt,
@@ -303,6 +329,7 @@ where
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 trait ProcessInterface {
     type Out: ProcActions;
 
@@ -398,6 +425,7 @@ trait ProcessInterface {
     }
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 impl ProcessInterface for ProcInfo {
     type Out = Process;
 
@@ -418,6 +446,27 @@ impl ProcessInterface for ProcInfo {
         self.info
             .refresh_processes_specifics(ProcessRefreshKind::new())
     }
+}
+
+// WASM implementation stubs
+#[cfg(target_arch = "wasm32")]
+struct ProcInfo;
+
+#[cfg(target_arch = "wasm32")]
+impl ProcInfo {
+    fn new() -> Self {
+        ProcInfo
+    }
+}
+
+// For WASM version: always return None since we can't determine parent process in browser
+#[cfg(target_arch = "wasm32")]
+fn calling_process_cmdline<P, F, T>(_info: P, _extract_args: F) -> Option<T>
+where
+    P: ProcessInterface,
+    F: Fn(&[String]) -> ProcessArgs<T>,
+{
+    None
 }
 
 fn calling_process_cmdline<P, F, T>(mut info: P, extract_args: F) -> Option<T>
@@ -532,6 +581,7 @@ where
 
 // Walk up the process tree, calling `f` with the pid and the distance to `starting_pid`.
 // Prerequisite: `info.refresh_processes()` has been called.
+#[cfg(not(target_arch = "wasm32"))]
 fn iter_parents<P, F>(info: &P, starting_pid: DeltaPid, f: F)
 where
     P: ProcessInterface,
@@ -554,6 +604,16 @@ where
         }
     }
     inner_iter_parents(info, starting_pid, f, 1)
+}
+
+// WASM stub for iter_parents
+#[cfg(target_arch = "wasm32")]
+fn iter_parents<P, F>(_info: &P, _starting_pid: DeltaPid, _f: F)
+where
+    P: ProcessInterface,
+    F: FnMut(DeltaPid, usize),
+{
+    // No-op in WASM
 }
 
 #[cfg(test)]

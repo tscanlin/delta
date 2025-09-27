@@ -25,7 +25,10 @@ mod subcommands;
 mod tests;
 
 use std::ffi::{OsStr, OsString};
-use std::io::{self, BufRead, Cursor, ErrorKind, IsTerminal, Write};
+use std::io::{self, BufRead, Cursor, ErrorKind, Write};
+#[cfg(not(target_arch = "wasm32"))]
+use std::io::IsTerminal;
+#[cfg(not(target_arch = "wasm32"))]
 use std::process::{self, Command, Stdio};
 
 use bytelines::ByteLinesReader;
@@ -56,7 +59,7 @@ pub mod errors {
     pub use anyhow::{anyhow, Context, Error, Result};
 }
 
-#[cfg(not(tarpaulin_include))]
+#[cfg(all(not(tarpaulin_include), not(target_arch = "wasm32")))]
 fn main() -> std::io::Result<()> {
     // Do this first because both parsing all the input in `run_app()` and
     // listing all processes takes about 50ms on Linux.
@@ -66,6 +69,7 @@ fn main() -> std::io::Result<()> {
 
     // Ignore ctrl-c (SIGINT) to avoid leaving an orphaned pager process.
     // See https://github.com/dandavison/delta/issues/681
+    #[cfg(feature = "ctrlc")]
     ctrlc::set_handler(|| {})
         .unwrap_or_else(|err| eprintln!("Failed to set ctrl-c handler: {err}"));
     let exit_code = run_app(std::env::args_os().collect::<Vec<_>>(), None)?;
@@ -73,7 +77,15 @@ fn main() -> std::io::Result<()> {
     process::exit(exit_code);
 }
 
-#[cfg(not(tarpaulin_include))]
+// For WASM, we don't have a main function since it's a library
+#[cfg(target_arch = "wasm32")]
+pub fn main_wasm() -> std::io::Result<()> {
+    // In WASM, we just set the calling process to None and return
+    utils::process::set_calling_process(&vec![]);
+    Ok(())
+}
+
+#[cfg(all(not(tarpaulin_include), not(target_arch = "wasm32")))]
 // An Ok result contains the desired process exit code. Note that 1 is used to
 // report that two files differ when delta is called with two positional
 // arguments and without standard input; 2 is used to report a real problem.
@@ -178,9 +190,9 @@ pub fn run_app(
 
         if io::stdin().is_terminal() {
             eprintln!(
-                "\
-                    The main way to use delta is to configure it as the pager for git: \
-                    see https://github.com/dandavison/delta#get-started. \
+                "
+                    The main way to use delta is to configure it as the pager for git: 
+                    see https://github.com/dandavison/delta#get-started. 
                     You can also use delta to diff two files: `delta file_A file_B`."
             );
             return Ok(config.error_exit_code);
@@ -302,4 +314,64 @@ pub fn run_app(
     }
 
     // `output_type` drop impl runs here
+}
+
+// For WASM, we provide a simplified version that only processes stdin input
+#[cfg(target_arch = "wasm32")]
+pub fn run_app(
+    args: Vec<OsString>,
+    capture_output: Option<&mut Cursor<Vec<u8>>>,
+) -> std::io::Result<i32> {
+    use crate::utils::bat::output::PagingMode;
+    
+    let env = env::DeltaEnv::init();
+    let assets = utils::bat::assets::load_highlighting_assets();
+    let (call, opt) = cli::Opt::from_args_and_git_config(args, &env, assets);
+
+    if let Call::Version(msg) = call {
+        // In WASM, we can't write to stdout, so we just return an error
+        return Err(std::io::Error::new(std::io::ErrorKind::Other, "Version command not supported in WASM"));
+    } else if let Call::Help(msg) = call {
+        return Err(std::io::Error::new(std::io::ErrorKind::Other, "Help command not supported in WASM"));
+    } else if let Call::SubCommand(_, cmd) = &call {
+        // Set before creating the Config, which already asks for the calling process
+        // (not required for Call::DeltaDiff)
+        utils::process::set_calling_process(
+            &cmd.args
+                .iter()
+                .map(|arg| OsStr::to_string_lossy(arg).to_string())
+                .collect::<Vec<_>>(),
+        );
+    }
+    let opt = opt.unwrap_or_else(|| delta_unreachable("Opt is set"));
+
+    // Skip subcommand processing in WASM (since it requires process execution)
+    let _subcommand_result = if let Some(_shell) = opt.generate_completion {
+        return Err(std::io::Error::new(std::io::ErrorKind::Other, "Completion generation not supported in WASM"));
+    } else if opt.list_languages {
+        return Err(std::io::Error::new(std::io::ErrorKind::Other, "List languages not supported in WASM"));
+    } else if opt.list_syntax_themes {
+        return Err(std::io::Error::new(std::io::ErrorKind::Other, "List syntax themes not supported in WASM"));
+    } else if opt.show_syntax_themes {
+        return Err(std::io::Error::new(std::io::ErrorKind::Other, "Show syntax themes not supported in WASM"));
+    } else if opt.show_themes {
+        return Err(std::io::Error::new(std::io::ErrorKind::Other, "Show themes not supported in WASM"));
+    } else if opt.show_colors {
+        return Err(std::io::Error::new(std::io::ErrorKind::Other, "Show colors not supported in WASM"));
+    } else if opt.parse_ansi {
+        return Err(std::io::Error::new(std::io::ErrorKind::Other, "Parse ANSI not supported in WASM"));
+    } else {
+        None
+    };
+
+    let _show_config = opt.show_config;
+    if _show_config {
+        return Err(std::io::Error::new(std::io::ErrorKind::Other, "Show config not supported in WASM"));
+    }
+
+    let config = config::Config::from(opt);
+
+    // For WASM, we assume input is provided separately, not from stdin
+    // We return an error since stdin is not available in WASM in the same way
+    Err(std::io::Error::new(std::io::ErrorKind::Other, "Input must be provided directly in WASM"))
 }
